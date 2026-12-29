@@ -1,0 +1,24 @@
+{
+  "language": "en",
+  "name": "DeepSeek Voice Input",
+  "description": "Segmented voice input using DeepSeek Speech-to-Text.",
+  "tags": ["voice", "asr", "deepseek", "speech-to-text", "dictation"],
+  "examples": {
+    "en": [
+      "Click Voice input below the composer to start speaking",
+      "Click Submit segment or pause briefly to send segments in order",
+      "Configure a dedicated DeepSeek API key in plugin settings"
+    ],
+    "zh-CN": [
+      "点击输入框下方的「语音输入」即可开始说话",
+      "点击「提交本段」或停顿片刻即可自动分段转写并提交",
+      "在插件设置中单独配置 DeepSeek API Key 即可使用"
+    ]
+  },
+  "locales": {
+    "zh-CN": {
+      "name": "DeepSeek 语音输入",
+      "description": "输入框下方分段语音输入，独立配 DeepSeek Key 转文字并提交。"
+    }
+  }
+}

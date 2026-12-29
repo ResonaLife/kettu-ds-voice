@@ -1,0 +1,422 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "deepseek-voice-input",
+  "displayName": "DeepSeek Voice Input",
+  "version": "1.0.2",
+  "description": "Segmented voice input using DeepSeek Speech-to-Text.",
+  "license": "MIT",
+  "category": "productivity",
+  "keywords": ["voice", "speech-to-text", "asr", "deepseek", "dictation", "audio"],
+  "locales": {
+    "zh-CN": {
+      "title": "DeepSeek 语音输入",
+      "description": "输入框下方分段语音输入，独立配 DeepSeek Key 转文字并填入。",
+      "about": "在 Kettu 输入框与下方状态栏提供分段语音输入，独立配置 DeepSeek API Key 调用 DeepSeek 语音转文字接口（api.deepseek.com/v1/tools/asr），录音过程中自动或手动分段上传转写，停止后直接将文字填入输入框（默认不自动发送，也可在设置中改为自动发送）。"
+    }
+  },
+  "extensions": {
+    "sh.kettu": {
+      "format": 1,
+      "api": 1,
+      "kettu": ">=0.1.102",
+      "category": "productivity",
+      "tags": ["voice", "asr", "deepseek", "speech-to-text", "dictation"],
+      "title": {
+        "en": "DeepSeek Voice Input",
+        "zh-CN": "DeepSeek 语音输入"
+      },
+      "description": {
+        "en": "Segmented voice input using DeepSeek Speech-to-Text.",
+        "zh-CN": "输入框下方分段语音输入，独立配 DeepSeek Key 转文字并填入。"
+      },
+      "script": "./sh.kettu/main.js",
+      "permissions": [
+        "network:api.deepseek.com",
+        "sessions.summary",
+        "sessions.control",
+        "process.run"
+      ],
+      "settings": [
+        {
+          "type": "section",
+          "title": {
+            "en": "DeepSeek Speech-to-Text",
+            "zh-CN": "DeepSeek 语音转文字服务"
+          },
+          "description": {
+            "en": "Configure a dedicated DeepSeek API key for audio transcription (POST https://api.deepseek.com/v1/tools/asr).",
+            "zh-CN": "单独配置用于 DeepSeek 语音转文字服务（POST https://api.deepseek.com/v1/tools/asr）的 API Key。"
+          }
+        },
+        {
+          "key": "deepseekApiKey",
+          "type": "secret",
+          "required": true,
+          "title": {
+            "en": "DeepSeek API Key",
+            "zh-CN": "DeepSeek API Key"
+          },
+          "description": {
+            "en": "Your dedicated DeepSeek API key. Stored securely in the system keychain and sent only to api.deepseek.com.",
+            "zh-CN": "独立配置的 DeepSeek API Key，安全保存在系统钥匙串中，仅发送至 api.deepseek.com。"
+          }
+        },
+        {
+          "key": "polishWithDeepSeek",
+          "type": "boolean",
+          "default": false,
+          "title": {
+            "en": "Optimize prompt with DeepSeek",
+            "zh-CN": "用 DeepSeek 优化提示词"
+          },
+          "description": {
+            "en": "Use deepseek-chat (sharing the same DeepSeek API key) to remove filler words, fix broken punctuation from segmented recording, and polish your prompt before inserting.",
+            "zh-CN": "开启后，共用同一个 DeepSeek API Key 调用 deepseek-chat 去除口语语气词、修复分段断句标点并润色提示词，再填入输入框。"
+          }
+        },
+        {
+          "key": "polishPrompt",
+          "type": "text",
+          "default": "",
+          "title": {
+            "en": "Custom optimization instructions (optional)",
+            "zh-CN": "自定义优化要求（可选）"
+          },
+          "description": {
+            "en": "Leave empty for the default cleanup prompt (fixes filler words and segmented punctuation while preserving your exact meaning).",
+            "zh-CN": "留空使用默认提示词（去语气词、修断句标点、保持原意）；可自定义你的润色偏好。"
+          },
+          "showWhen": {
+            "key": "polishWithDeepSeek",
+            "is": true
+          }
+        },
+        {
+          "type": "section",
+          "title": {
+            "en": "Segmented Submission",
+            "zh-CN": "分段与填入设置"
+          }
+        },
+        {
+          "key": "autoOpenPanel",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Auto-open live transcript side panel",
+            "zh-CN": "录音时自动打开实时字幕面板"
+          },
+          "description": {
+            "en": "Automatically open the persistent side panel when you start recording so you can read the full multi-line transcript in real time without hovering.",
+            "zh-CN": "开始录音时自动在右侧展开常驻字幕面板，多行完整实时展示每段转写文字（不用悬停，随时可关）。"
+          }
+        },
+        {
+          "key": "submitMode",
+          "type": "select",
+          "default": "composer",
+          "title": {
+            "en": "Output mode",
+            "zh-CN": "输出方式"
+          },
+          "description": {
+            "en": "Default puts transcribed text into the input box without sending. You can also choose to auto-send each segment or send merged text on stop.",
+            "zh-CN": "默认将分段转写结果填入输入框（不自动发送）；也可切换为直接分段发送到会话或停止后合并发送。"
+          },
+          "options": [
+            {
+              "value": "composer",
+              "title": {
+                "en": "Insert into input box (do not auto-send)",
+                "zh-CN": "填入输入框（不自动发送，推荐）"
+              }
+            },
+            {
+              "value": "segment",
+              "title": {
+                "en": "Auto-send each segment to session",
+                "zh-CN": "每段转写后立即直接发送到会话"
+              }
+            },
+            {
+              "value": "stop",
+              "title": {
+                "en": "Auto-send merged text on stop",
+                "zh-CN": "分段转写，停止录音后合并发送到会话"
+              }
+            }
+          ]
+        },
+        {
+          "key": "segmentSeconds",
+          "type": "number",
+          "default": 30,
+          "min": 5,
+          "max": 110,
+          "step": 5,
+          "unit": {
+            "en": "s",
+            "zh-CN": "秒"
+          },
+          "title": {
+            "en": "Max segment duration",
+            "zh-CN": "单段最长时长"
+          },
+          "description": {
+            "en": "Automatically cut and upload a segment after this many seconds (max 110s to stay safely under DeepSeek's 120s limit).",
+            "zh-CN": "单段录音达到该时长时自动切分并上传转写（上限 110 秒，安全低于 DeepSeek 单次 120 秒限制）。"
+          }
+        },
+        {
+          "key": "silenceSplit",
+          "type": "boolean",
+          "default": true,
+          "title": {
+            "en": "Auto-split on speech pause",
+            "zh-CN": "说话停顿自动分段"
+          },
+          "description": {
+            "en": "Automatically cut and transcribe the current segment after you pause speaking.",
+            "zh-CN": "检测到说完并停顿片刻后自动切分当前语音段并上传 DeepSeek 转写。"
+          }
+        },
+        {
+          "key": "silenceSeconds",
+          "type": "number",
+          "default": 2.5,
+          "min": 1,
+          "max": 10,
+          "step": 0.5,
+          "unit": {
+            "en": "s",
+            "zh-CN": "秒"
+          },
+          "title": {
+            "en": "Pause duration to split",
+            "zh-CN": "停顿分段阈值"
+          },
+          "showWhen": {
+            "key": "silenceSplit",
+            "is": true
+          }
+        },
+        {
+          "key": "autoFinishSeconds",
+          "type": "number",
+          "default": 4,
+          "min": 0,
+          "max": 15,
+          "step": 0.5,
+          "unit": {
+            "en": "s",
+            "zh-CN": "秒"
+          },
+          "title": {
+            "en": "Auto-finish & insert after silence",
+            "zh-CN": "说完静音自动结束并填入"
+          },
+          "description": {
+            "en": "In input-box mode, automatically stop recording and insert all transcribed text after this many seconds of silence (0 = stop manually).",
+            "zh-CN": "在「填入输入框」模式下，说完后连续静音达到该时长即自动结束录音并直接填入输入框（填 0 表示仅手动停止）。"
+          }
+        },
+        {
+          "key": "silenceThreshold",
+          "type": "number",
+          "default": 400,
+          "min": 50,
+          "max": 4000,
+          "step": 50,
+          "title": {
+            "en": "Voice activity sensitivity (RMS)",
+            "zh-CN": "静音检测音量阈值（RMS）"
+          },
+          "description": {
+            "en": "Lower values detect quieter speech; raise if background noise prevents pause splitting.",
+            "zh-CN": "数值越小对轻声越敏感；若环境噪音导致不自动分段，可适当调大。"
+          },
+          "showWhen": {
+            "key": "silenceSplit",
+            "is": true
+          }
+        },
+        {
+          "type": "section",
+          "title": {
+            "en": "Microphone Capture",
+            "zh-CN": "麦克风采集"
+          }
+        },
+        {
+          "key": "recorder",
+          "type": "select",
+          "default": "auto",
+          "title": {
+            "en": "Audio recorder backend",
+            "zh-CN": "录音后端工具"
+          },
+          "description": {
+            "en": "Auto picks the best available local audio recorder (ffmpeg, sox/rec, or arecord).",
+            "zh-CN": "自动检测本机可用的录音命令行工具（优先顺序依系统自动选择 ffmpeg / sox / arecord）。"
+          },
+          "options": [
+            {
+              "value": "auto",
+              "title": {
+                "en": "Auto-detect (Recommended)",
+                "zh-CN": "自动检测（推荐）"
+              }
+            },
+            {
+              "value": "ffmpeg",
+              "title": {
+                "en": "FFmpeg",
+                "zh-CN": "FFmpeg"
+              }
+            },
+            {
+              "value": "sox",
+              "title": {
+                "en": "SoX (rec)",
+                "zh-CN": "SoX (rec)"
+              }
+            },
+            {
+              "value": "arecord",
+              "title": {
+                "en": "ALSA arecord (Linux)",
+                "zh-CN": "ALSA arecord (Linux)"
+              }
+            }
+          ]
+        },
+        {
+          "key": "inputDevice",
+          "type": "string",
+          "default": "",
+          "title": {
+            "en": "Manual microphone override (optional)",
+            "zh-CN": "手动指定麦克风设备（可选）"
+          },
+          "description": {
+            "en": "Usually leave empty and pick from the Microphone Selector dropdown on this page. Only fill here to override manually.",
+            "zh-CN": "一般留空，直接在本页「麦克风选择」下拉框里点选即可；仅在需要手动覆盖设备名时填写。"
+          }
+        }
+      ],
+      "views": [
+        {
+          "id": "live-transcript",
+          "kind": "page",
+          "title": {
+            "en": "Live Voice Transcript",
+            "zh-CN": "语音实时字幕"
+          },
+          "icon": "comment",
+          "pane": true
+        },
+        {
+          "id": "mic-picker",
+          "kind": "page",
+          "title": {
+            "en": "Microphone Selector",
+            "zh-CN": "麦克风选择"
+          },
+          "icon": "settings",
+          "page": true
+        }
+      ],
+      "slots": [
+        {
+          "slot": "composer.action",
+          "id": "voice-insert",
+          "title": {
+            "en": "Voice input (click to start / stop & insert)",
+            "zh-CN": "语音输入（点一次开始，再点停止并填入）"
+          },
+          "description": {
+            "en": "Click to start segmented voice recording; click again to stop and insert all transcribed segments into the input box without sending.",
+            "zh-CN": "点一次开始分段录音（下方实时展示波形与已识别文字），再点一次停止并将文字填入输入框（不自动发送）。"
+          },
+          "icon": "./sh.kettu/mic.svg"
+        },
+        {
+          "slot": "statusbar.item",
+          "id": "voice-toggle",
+          "title": {
+            "en": "Voice input",
+            "zh-CN": "语音输入"
+          },
+          "description": {
+            "en": "Shows live recording/transcription status below the composer and toggles recording.",
+            "zh-CN": "在输入框下方显示实时录音与分段转写状态，点击可直接开始或停止录音。"
+          },
+          "icon": "./sh.kettu/mic.svg"
+        },
+        {
+          "slot": "statusbar.item",
+          "id": "voice-segment",
+          "title": {
+            "en": "Live transcript / split segment",
+            "zh-CN": "实时转写预览 / 分段"
+          },
+          "description": {
+            "en": "Displays live transcribed text from completed segments during recording; click to cut the current segment immediately.",
+            "zh-CN": "录音时直接显示已转写出的实时文字（无需悬停），点击可立即切分当前语音段。"
+          },
+          "icon": "comment"
+        }
+      ],
+      "actions": [
+        {
+          "id": "toggle-voice",
+          "title": {
+            "en": "Start / stop voice input",
+            "zh-CN": "开始 / 停止语音输入"
+          },
+          "description": {
+            "en": "Toggle segmented microphone recording with DeepSeek Speech-to-Text.",
+            "zh-CN": "直接切换 DeepSeek 分段语音录音状态。"
+          },
+          "icon": "play"
+        },
+        {
+          "id": "submit-segment",
+          "title": {
+            "en": "Cut current voice segment",
+            "zh-CN": "立即切分当前语音段"
+          },
+          "description": {
+            "en": "Cut and transcribe the current voice segment without stopping recording.",
+            "zh-CN": "立即切分并上传当前语音段给 DeepSeek 转写，不中断后续录音。"
+          },
+          "icon": "check"
+        },
+        {
+          "id": "open-panel",
+          "title": {
+            "en": "Open Live Voice Transcript panel",
+            "zh-CN": "打开语音实时字幕面板"
+          },
+          "description": {
+            "en": "Open the persistent side panel showing full live segmented voice transcription.",
+            "zh-CN": "打开右侧常驻语音实时字幕面板，查看完整分段转写文字。"
+          },
+          "icon": "comment"
+        },
+        {
+          "id": "install-recorder",
+          "title": {
+            "en": "Ask an agent to install audio recorder",
+            "zh-CN": "让智能体一键安装录音环境"
+          },
+          "description": {
+            "en": "Opens a new session prefilled with OS-specific steps so your Kettu agent can install ffmpeg/sox/arecord for you.",
+            "zh-CN": "打开一个预填好安装指令的新会话，按回车即可让智能体为你自动安装并检测录音环境。"
+          },
+          "icon": "tool"
+        }
+      ]
+    }
+  }
+}
